@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vyborka"
+version = "0.1.0"
+description = "\"Would you rather\" Telegram bot with a web panel"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+vyborka = "vyborka.cli:main"
+
+[tool.setuptools]
+packages = ["vyborka"]
