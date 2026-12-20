@@ -11,7 +11,7 @@ self: {
     VYBORKA_DB = "${cfg.dataDir}/vyborka.sqlite3";
     VYBORKA_HOST = cfg.host;
     VYBORKA_PORT = toString cfg.port;
-    VYBORKA_SECURE_COOKIE = lib.boolToString (cfg.domain != null);
+    VYBORKA_SECURE_COOKIE = cfg.secureCookie;
     VYBORKA_INTERVAL_HOURS = toString cfg.intervalHours;
     VYBORKA_POST_TO_ALL_CHATS = lib.boolToString cfg.postToAllChats;
     VYBORKA_CHAT_IDS = lib.concatMapStringsSep "," toString cfg.chatIds;
@@ -55,7 +55,17 @@ in {
       type = types.nullOr types.str;
       default = null;
       example = "vybor.example.com";
-      description = "If set, an nginx vhost with ACME is created and the panel cookie gets the Secure flag.";
+      description = "If set, an nginx vhost with ACME is created in front of the panel.";
+    };
+
+    secureCookie = mkOption {
+      type = types.enum ["auto" "always" "never"];
+      default = "auto";
+      description = ''
+        Secure flag on the panel login cookie. "auto" sets it only when the panel is opened over
+        https (nginx passes X-Forwarded-Proto), so logging in also works over plain http,
+        e.g. through an SSH tunnel before DNS and the certificate are ready.
+      '';
     };
 
     telegramTokenFile = mkOption {

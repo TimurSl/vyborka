@@ -69,7 +69,8 @@ Secrets are read through systemd `LoadCredential` and never end up in the Nix st
 |---|---|---|
 | `enable` | `false` | Enable the service |
 | `host` / `port` | `127.0.0.1` / `8096` | Where the panel listens |
-| `domain` | `null` | nginx vhost with ACME; panel cookie gets the Secure flag |
+| `domain` | `null` | nginx vhost with ACME in front of the panel |
+| `secureCookie` | `auto` | Secure flag on the login cookie: `auto` sets it only for https requests, so plain http (e.g. an SSH tunnel) works too |
 | `telegramTokenFile` | `null` | File with the bot token. Without it only the panel runs |
 | `panelPasswordFile` | `null` | File with the panel password. Without it the panel is locked |
 | `intervalHours` | `6` | How often to post to each chat |

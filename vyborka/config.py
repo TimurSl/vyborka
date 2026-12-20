@@ -20,8 +20,9 @@ class Config:
     db: str = "vyborka.sqlite3"
     host: str = "127.0.0.1"
     port: int = 8096
-    # behind nginx: Secure flag on the panel cookie
-    secure_cookie: bool = False
+    # Secure flag on the panel cookie: auto (only for https requests, judged by
+    # X-Forwarded-Proto from a local proxy), always or never
+    secure_cookie: str = "auto"
     # how often (hours) the bot posts a random question to every chat
     interval_hours: float = 6.0
     # autopost is on by default in every group the bot joins (otherwise enable it in the panel)

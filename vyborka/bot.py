@@ -271,6 +271,7 @@ class VyborkaBot:
     def setup(self):
         me = self.api.call("getMe")
         self.username = me.get("username", "")
+        db.set_meta(self.conn, "bot_username", self.username)
         if not me.get("supports_inline_queries"):
             log.warning("inline mode is off: enable it with /setinline in @BotFather")
         cmds = [{"command": "vopros", "description": "Случайный вопрос «что выберешь?»"},

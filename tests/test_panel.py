@@ -72,13 +72,13 @@ class PanelTest(unittest.TestCase):
         self.assertIn("Вопрос добавлен", page)
         self.assertIn("Летать &lt;b&gt;", page)
         self.assertIn("БРИСТЛБЕК", page)  # the example seeded on first run
-        qid = re.search(r'/edit\?id=(\d+)">Изменить</a>', page).group(1)
+        qid = re.search(r'/edit\?id=(\d+)"', page).group(1)
         code, page = self.req(f"/edit?id={qid}")
         self.assertIn("Плавать", page)
         code, page = self.req("/q/save", {"csrf": csrf, "id": qid, "a": "Летать", "b": "Нырять"})
         self.assertIn("Нырять", page)
         code, page = self.req("/q/toggle", {"csrf": csrf, "id": qid})
-        self.assertIn("Включить", page)
+        self.assertIn("Выключено", page)
         code, page = self.req("/q/delete", {"csrf": csrf, "id": qid, "sure": "1"})
         self.assertIn("Вопрос удалён", page)
         self.assertNotIn("Нырять", page)
@@ -120,6 +120,78 @@ class PanelTest(unittest.TestCase):
     def test_headers(self):
         with urllib.request.urlopen(self.base + "/login") as r:
             self.assertIn("frame-ancestors 'none'", r.headers["Content-Security-Policy"])
+
+
+    def raw_login(self, headers=None):
+        req = urllib.request.Request(self.base + "/login", data=b"password=%D1%81%D0%B5%D0%BA%D1%80%D0%B5%D1%82",
+                                     headers=headers or {})
+        op = urllib.request.build_opener(NoRedirect)
+        try:
+            op.open(req)
+        except urllib.error.HTTPError as e:
+            self.assertEqual(e.code, 303)
+            return e.headers["Set-Cookie"], e.headers["Location"]
+        self.fail("no redirect")
+
+    def test_cookie_secure_only_over_https(self):
+        cookie, loc = self.raw_login()
+        self.assertNotIn("Secure", cookie)
+        self.assertIn("HttpOnly", cookie)
+        self.assertEqual(loc, "/?from=login")
+        cookie, _ = self.raw_login({"X-Forwarded-Proto": "https"})
+        self.assertIn("Secure", cookie)
+
+    def test_cookie_missing_hint(self):
+        code, page = self.req("/?from=login")
+        self.assertIn("не сохранил куки", page)
+        code, page = self.req("/login", {"password": "  секрет\n"})  # spaces around are ignored
+        self.assertIn("Новый вопрос", page)
+
+    def test_search_and_send_question(self):
+        csrf = self.login()
+        self.req("/q/add", {"csrf": csrf, "a": "Уникальный кот", "b": "Пёс"})
+        code, page = self.req("/?q=" + urllib.parse.quote("уникальный"))
+        self.assertIn("Уникальный кот", page)
+        self.assertNotIn("БРИСТЛБЕК", page)
+        conn = db.connect(self.cfg.db)
+        db.upsert_chat(conn, -77, "Чатик", "group")
+        conn.close()
+        qid = re.search(r'/edit\?id=(\d+)"', page).group(1)
+        code, page = self.req(f"/edit?id={qid}")
+        self.assertIn("Чатик", page)
+        code, page = self.req("/q/post", {"csrf": csrf, "id": qid, "chat_id": "-77"})
+        self.assertIn("Токен бота не задан", page)
+
+    def test_no_inline_styles(self):
+        csrf = self.login()
+        conn = db.connect(self.cfg.db)
+        qid = db.add_question(conn, "x", "y")
+        db.record_vote(conn, "k:1", qid, 1, "a", 1)
+        conn.close()
+        for path in ("/", "/chats", f"/edit?id={qid}", "/login"):
+            code, page = self.req(path)
+            self.assertNotIn("style=", page, path)
+            self.assertNotIn("<script", page, path)
+
+
+class AlwaysSecureTest(unittest.TestCase):
+    def test_always(self):
+        tmp = tempfile.TemporaryDirectory()
+        cfg = Config(db=os.path.join(tmp.name, "s.sqlite3"), port=0, panel_password="p", secure_cookie="always")
+        c = db.connect(cfg.db)
+        db.init(c)
+        c.close()
+        httpd = panel.started(cfg, lambda: None, "s")
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        try:
+            op = urllib.request.build_opener(NoRedirect)
+            with self.assertRaises(urllib.error.HTTPError) as e:
+                op.open(f"http://127.0.0.1:{httpd.server_address[1]}/login", b"password=p")
+            self.assertIn("Secure", e.exception.headers["Set-Cookie"])
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+            tmp.cleanup()
 
 
 class NoPasswordTest(unittest.TestCase):
